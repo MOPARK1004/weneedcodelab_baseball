@@ -54,6 +54,34 @@
             border: 1px solid rgba(226, 232, 240, 0.9);
             box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
         }
+        /* Settings Toggle Switch */
+        .toggle-track {
+            width: 38px;
+            height: 22px;
+            border-radius: 9999px;
+            background-color: #d6d3cb;
+            position: relative;
+            transition: background-color 0.2s ease;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .toggle-track.active {
+            background-color: #367e82;
+        }
+        .toggle-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 9999px;
+            background-color: #ffffff;
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            transition: transform 0.2s ease;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+        }
+        .toggle-track.active .toggle-thumb {
+            transform: translateX(16px);
+        }
     </style>
 </head>
 <body class="w-screen h-screen overflow-hidden relative">
@@ -69,6 +97,49 @@
         <div>
             <h1 class="text-base font-extrabold tracking-tight text-slate-900 leading-none">LEARN ARDUINO</h1>
             <p class="text-[10px] font-semibold tracking-[0.2em] text-slate-500 mt-1">KEYPAD · I2C LCD · BUZZER</p>
+        </div>
+    </div>
+
+    <!-- Left Floating Settings Icon Button -->
+    <div class="absolute left-4 top-20 z-30 pointer-events-auto">
+        <button id="btn-settings-toggle" onclick="toggleSettingsPanel()" title="Settings" class="w-11 h-11 rounded-2xl bg-white/95 border-2 border-slate-900/15 shadow-md flex items-center justify-center text-[#367e82] hover:border-slate-900 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+        </button>
+
+        <!-- Settings Popover Panel -->
+        <div id="settings-panel" class="hidden mt-2.5 w-[275px] bg-[#fdfcfa] rounded-2xl border border-[#e5e1d8] shadow-xl overflow-hidden text-slate-800">
+            <div class="px-4 py-3 border-b border-[#ece8df] flex items-center justify-between">
+                <span class="text-xs font-extrabold tracking-wider text-slate-900">SETTINGS</span>
+                <span class="text-[11px] font-mono text-slate-400">Display</span>
+            </div>
+            <div class="p-4 space-y-3.5 text-[13px] font-medium">
+                <div class="flex items-center justify-between">
+                    <span>Pin badges (조립 핀 라벨)</span>
+                    <button id="toggle-pins" onclick="toggleSetting('pins')" class="toggle-track active" aria-label="Pin badges"><span class="toggle-thumb"></span></button>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span>Lift UNO (보드 분리 보기)</span>
+                    <button id="toggle-lift" onclick="toggleSetting('lift')" class="toggle-track" aria-label="Lift UNO"><span class="toggle-thumb"></span></button>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span>Callout labels (부품 설명)</span>
+                    <button id="toggle-callouts" onclick="toggleSetting('callouts')" class="toggle-track active" aria-label="Callout labels"><span class="toggle-thumb"></span></button>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span>Current flow (전류 펄스)</span>
+                    <button id="toggle-current" onclick="toggleCurrentFlow()" class="toggle-track active" aria-label="Current flow"><span class="toggle-thumb"></span></button>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span>Floor grid (제도 그리드)</span>
+                    <button id="toggle-grid" onclick="toggleSetting('grid')" class="toggle-track active" aria-label="Floor grid"><span class="toggle-thumb"></span></button>
+                </div>
+                <button onclick="resetCamera()" class="w-full mt-1 py-2 rounded-xl border border-[#d6d3cb] hover:bg-slate-50 text-xs font-bold text-slate-800 transition">
+                    카메라 시점 초기화 (R)
+                </button>
+            </div>
         </div>
     </div>
 
@@ -155,6 +226,12 @@
         // ===========================
         let backlightOn = true;
         let showCurrent = true;
+        let showPins = true;
+        let liftBoard = false;
+        let showCallouts = true;
+        let showGrid = true;
+        const pinLabelSprites = [];
+        const calloutSprites = [];
         let inputBuffer = "";
         let secretCode = "";
         let attempts = 0;
@@ -331,6 +408,36 @@
             sprite.scale.set(0.72, 0.22, 1);
             sprite.renderOrder = 10;
             scene.add(sprite);
+            pinLabelSprites.push(sprite);
+            return sprite;
+        }
+
+        // Helper: Component Callout Label Sprite
+        function createCalloutLabel(title, subtitle, pos) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 84;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+            ctx.beginPath();
+            ctx.roundRect(4, 4, 248, 76, 14);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 20px "Inter", sans-serif';
+            ctx.fillText(title, 18, 34);
+            ctx.fillStyle = '#64748b';
+            ctx.font = '500 16px "Inter", sans-serif';
+            ctx.fillText(subtitle, 18, 60);
+            const tex = new THREE.CanvasTexture(c);
+            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+            sprite.position.copy(pos);
+            sprite.scale.set(1.5, 0.5, 1);
+            sprite.renderOrder = 9;
+            scene.add(sprite);
+            calloutSprites.push(sprite);
             return sprite;
         }
 
@@ -655,6 +762,12 @@
 
         // Keypad Pin Header Label
         createPinLabel('R1-R4 / C1-C4', new THREE.Vector3(2.85, 0.52, -0.15), '#334155');
+
+        // Component Callout Labels
+        createCalloutLabel('ARDUINO UNO', '메인 제어 보드 (ATmega328P)', new THREE.Vector3(0.6, 1.35, 2.2));
+        createCalloutLabel('I2C LCD 16x2', '숫자야구 결과 화면 출력', new THREE.Vector3(-1.2, 1.25, -2.9));
+        createCalloutLabel('PASSIVE BUZZER', 'D10 수동 부저 멜로디 출력', new THREE.Vector3(-4.3, 1.2, -1.0));
+        createCalloutLabel('4x4 KEYPAD', '숫자 입력 · # 확인 · * 지우기', new THREE.Vector3(2.85, 1.2, -3.1));
         // ===========================
         // 4. Curved Jumper Wires & Current Flow
         // ===========================
@@ -845,11 +958,51 @@
         function toggleCurrentFlow() {
             showCurrent = !showCurrent;
             document.getElementById('btn-current').textContent = `전류 흐름 ${showCurrent ? 'ON' : 'OFF'}`;
+            const toggleEl = document.getElementById('toggle-current');
+            if (toggleEl) toggleEl.classList.toggle('active', showCurrent);
             currentParticles.forEach(p => {
                 p.mesh.visible = showCurrent;
             });
             logSerial(`Current Flow Animation: ${showCurrent ? 'ON' : 'OFF'}`);
         }
+
+        function toggleSettingsPanel() {
+            const panel = document.getElementById('settings-panel');
+            const btn = document.getElementById('btn-settings-toggle');
+            const isHidden = panel.classList.toggle('hidden');
+            btn.classList.toggle('border-slate-900', !isHidden);
+            btn.classList.toggle('border-slate-900/15', isHidden);
+        }
+
+        function toggleSetting(type) {
+            if (type === 'pins') {
+                showPins = !showPins;
+                document.getElementById('toggle-pins').classList.toggle('active', showPins);
+                pinLabelSprites.forEach(s => s.visible = showPins);
+                logSerial(`Pin badges: ${showPins ? 'ON' : 'OFF'}`);
+            } else if (type === 'lift') {
+                liftBoard = !liftBoard;
+                document.getElementById('toggle-lift').classList.toggle('active', liftBoard);
+                logSerial(`Lift UNO: ${liftBoard ? 'ON' : 'OFF'}`);
+            } else if (type === 'callouts') {
+                showCallouts = !showCallouts;
+                document.getElementById('toggle-callouts').classList.toggle('active', showCallouts);
+                calloutSprites.forEach(s => s.visible = showCallouts);
+                logSerial(`Callout labels: ${showCallouts ? 'ON' : 'OFF'}`);
+            } else if (type === 'grid') {
+                showGrid = !showGrid;
+                document.getElementById('toggle-grid').classList.toggle('active', showGrid);
+                grid.visible = showGrid;
+                logSerial(`Floor grid: ${showGrid ? 'ON' : 'OFF'}`);
+            }
+        }
+
+        // Keyboard shortcut: 'R' to reset camera
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'r' || e.key === 'R') {
+                resetCamera();
+            }
+        });
 
         function testBuzzer() {
             logSerial("PASSIVE BUZZER (D10) MELODY TEST");
@@ -872,6 +1025,10 @@
 
         function animate() {
             requestAnimationFrame(animate);
+            // Smoothly lift/lower Arduino Uno board
+            const targetUnoY = liftBoard ? 1.15 : 0.1;
+            unoGroup.position.y += (targetUnoY - unoGroup.position.y) * 0.1;
+
             if (showCurrent) {
                 currentParticles.forEach(p => {
                     const speed = p.baseSpeed + p.boost;
